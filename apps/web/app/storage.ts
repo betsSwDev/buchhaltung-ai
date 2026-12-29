@@ -13,13 +13,15 @@ export type Invoice = {
 };
 export type Workspace = {
   role: string;
+  manager: boolean;
+  rights: string[];
   clients: { id: number; name: string }[];
   rows: Invoice[];
   audit: string[];
   operations: Record<string, string>;
   tasks: { name: string; date: string; scope: string }[];
 };
-async function request(path: string, body?: object) {
+export async function request(path: string, body?: object) {
   const r = await fetch("/api/v1/" + path, {
     method: body ? "POST" : "GET",
     headers: {
@@ -35,7 +37,9 @@ async function request(path: string, body?: object) {
       r.status === 403
         ? "Kein Zugriff. Bitte Berechtigungen prüfen."
         : r.status === 409
-          ? "Konflikt oder gesperrte Aktion. Bitte neu laden."
+          ? path === "admin"
+            ? "Stand geändert oder Nummer bzw. Name bereits vergeben. Bitte prüfen und neu laden."
+            : "Konflikt oder gesperrte Aktion. Bitte neu laden."
           : "API-Fehler " + r.status + ". Daten vor erneutem Versuch prüfen.",
     );
   return r.json();

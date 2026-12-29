@@ -30,10 +30,9 @@ export function Operations({
     else void send("operations", { key, value });
   };
   if (
-    data.role !== "Admin" &&
-    (page === 9 ||
-      (page === 6 && data.role !== "Lohn") ||
-      data.role === "Lesen")
+    !data.rights.includes(
+      page === 9 ? "Integrationen" : page === 6 ? "Lohnprüfung" : "Aufgaben",
+    )
   )
     return <article>Keine Bearbeitungsrechte.</article>;
   if (!scope) return <article>Bitte oben einen Mandanten auswählen.</article>;

@@ -67,8 +67,12 @@ def session(tid, oid):
                 text("select set_config(:name,:value,true)"),
                 dict(name=name, value=value),
             )
-        role = c.scalar(text("select role from members"))
-        if not role:
+        member = c.execute(text("select role,manager,denied from members")).first()
+        if not member:
             raise HTTPException(403, "Kein aktiver Kanzleizugang")
-        c.info["role_ap1"] = role
+        c.info.update(
+            role_ap1=member.role,
+            manager=member.manager and member.role == "Admin",
+            denied=member.denied,
+        )
         yield c

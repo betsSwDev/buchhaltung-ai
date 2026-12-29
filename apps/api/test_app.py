@@ -91,6 +91,86 @@ def test_ap1(monkeypatch):
                 json=dict(action=action, revision=revision, **extra),
             ).status_code
 
+        url = "/api/v1/admin"
+        assert api.get(url).status_code == 403
+        with psycopg.connect(os.environ["ADMIN_URL"]) as c:
+            c.execute(
+                "update members set manager=true where tenant=%s and actor=%s",
+                (tid, oid),
+            )
+        data = api.get(url).json()
+        assert len(data["clients"]) == 400 and len(data["members"]) == 1
+        target = str(uuid4())
+
+        def save(body, status=200):
+            nonlocal data
+            response = api.post(url, json={"version": data["version"], **body})
+            assert response.status_code == status, response.text
+            if status == 200:
+                data = response.json()
+
+        member = dict(
+            kind="member",
+            create=True,
+            actor=target,
+            name="Test",
+            role="Buchhaltung",
+            active=True,
+            denied=["Kontieren"],
+            clients=list(range(42, 442)),
+        )
+        save(dict(member, actor=oid, create=False), 403)
+        save(dict(member, clients=[888]), 422)
+        stale = data["version"]
+        save(member)
+        member.update(create=False)
+        save(dict(member, version=stale), 409)
+        assert (
+            len(next(m for m in data["members"] if m["actor"] == target)["clients"])
+            == 400
+        )
+        api.headers["Authorization"] = "Bearer " + token(oid=target)
+        assert api.get(url).status_code == 403
+        save(member, 403)
+        assert post(1, "edit", account="1200") == 403
+        api.headers["Authorization"] = "Bearer " + token()
+        save(dict(member, active=False, clients=[43]))
+        assert (
+            api.get(
+                path, headers={"Authorization": "Bearer " + token(oid=target)}
+            ).status_code
+            == 403
+        )
+        save(dict(member, role="Lesen", denied=[], clients=[43]))
+        assert (
+            len(
+                api.get(
+                    path, headers={"Authorization": "Bearer " + token(oid=target)}
+                ).json()["clients"]
+            )
+            == 1
+        )
+        mandate = dict(kind="client", create=True, id=442, name="Neu", archived=False)
+        save(mandate)
+        save(mandate, 409)
+        mandate.update(create=False, id=44, name="Neu 44", archived=True)
+        save(mandate)
+        assert len(get().json()["rows"]) == 10
+        save(dict(mandate, archived=False))
+        assert get().json()["rows"][2]["c"] == "Neu 44"
+        with psycopg.connect(os.environ["ADMIN_URL"]) as c:
+            assert (
+                c.execute(
+                    "select count(*) from clients where tenant=%s", (other,)
+                ).fetchone()[0]
+                == 400
+            )
+            assert (
+                c.execute(
+                    "select count(*) from access_history where initiated_by=%s", (oid,)
+                ).fetchone()[0]
+                > 0
+            )
         assert post(0, "approve") == 409
         role("Admin")
         assert len(get().json()["clients"]) == 1

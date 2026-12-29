@@ -1,3 +1,4 @@
+from management import Member, Client, manage, RIGHTS
 import json, re
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy import text
@@ -6,7 +7,7 @@ from identity import session, identity
 from domain import Decision, Task, Model, workflow
 from pydantic import Field
 
-app = FastAPI(title="Buchhaltung.ai AP1")
+app = FastAPI(title="Buchhaltung.ai AP1.1")
 
 
 def access(user=Depends(identity)):
@@ -24,6 +25,8 @@ def health():
 def workspace(c=Depends(access, scope="function")):
     return dict(
         role=c.info["role_ap1"],
+        manager=c.info["manager"],
+        rights=[x for x in RIGHTS[c.info["role_ap1"]] if x not in c.info["denied"]],
         clients=list(
             c.execute(text("select id,name from clients order by id")).mappings()
         ),
@@ -50,6 +53,9 @@ def workspace(c=Depends(access, scope="function")):
 @app.post("/api/v1/invoices/{invoice_id}")
 def decide(invoice_id: int, cmd: Decision, c=Depends(access, scope="function")):
     require(c, "Freigabe" if cmd.action in ("approve", "reject") else "Buchhaltung")
+    check_right(
+        c, {"edit": "Kontieren", "match": "Bankzuordnung"}.get(cmd.action, "Freigeben")
+    )
     row = c.scalar(
         text("SELECT payload FROM invoices WHERE id=:i FOR UPDATE"),
         dict(i=invoice_id),
@@ -84,6 +90,7 @@ def decide(invoice_id: int, cmd: Decision, c=Depends(access, scope="function")):
 @app.post("/api/v1/tasks", status_code=201)
 def create_task(t: Task, c=Depends(access, scope="function")):
     require(c, "Buchhaltung", "Freigabe", "Lohn")
+    check_right(c, "Aufgaben")
     cid = client(c, t.scope)
     if not t.name.strip():
         raise HTTPException(422, "Ungültige Aufgabe")
@@ -108,6 +115,9 @@ def change(op: Operation, c=Depends(access, scope="function")):
     page, scope, index = parts
     cid = client(c, scope)
     require(c, *{"6": ["Lohn"], "7": ["Buchhaltung", "Freigabe", "Lohn"]}.get(page, []))
+    check_right(
+        c, {"6": "Lohnprüfung", "7": "Aufgaben", "9": "Integrationen"}.get(page)
+    )
     hours = page == "6" and index.endswith("h")
     if not (
         (page == "6" and scope and re.fullmatch("[0-2]h?", index))
@@ -157,3 +167,18 @@ def change(op: Operation, c=Depends(access, scope="function")):
         dict(op.model_dump(), cid=cid),
     )
     return op
+
+
+def check_right(c, right):
+    if right not in RIGHTS[c.info["role_ap1"]] or right in c.info["denied"]:
+        raise HTTPException(403, "Berechtigung fehlt")
+
+
+@app.get("/api/v1/admin")
+def overview(c=Depends(access, scope="function")):
+    return manage(c)
+
+
+@app.post("/api/v1/admin")
+def update(cmd: Member | Client, c=Depends(access, scope="function")):
+    return manage(c, cmd)

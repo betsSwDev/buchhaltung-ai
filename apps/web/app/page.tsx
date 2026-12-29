@@ -1,4 +1,5 @@
 "use client";
+import Administration from "./Administration";
 import React, { useState as S } from "react";
 import { login, logout } from "./login";
 import { useWorkspace } from "./storage";
@@ -73,6 +74,7 @@ function Chart() {
 import { scenarios, extra } from "./scenarios";
 export default function App() {
   const store = useWorkspace();
+  const [admin, setAdmin] = S(false);
   if (store.error)
     return (
       <main
@@ -96,13 +98,24 @@ export default function App() {
       </main>
     );
   if (!store.data) return <main>Testkanzlei wird geladen …</main>;
-  return <WorkspaceView {...store} data={store.data} />;
+  if (admin && store.data.manager) return <Administration />;
+  return (
+    <WorkspaceView
+      onAdmin={() => setAdmin(true)}
+      {...store}
+      data={store.data}
+    />
+  );
 }
 function WorkspaceView({
+  onAdmin,
   data,
   send,
   busy,
-}: ReturnType<typeof useWorkspace> & { data: import("./storage").Workspace }) {
+}: ReturnType<typeof useWorkspace> & {
+  onAdmin: () => void;
+  data: import("./storage").Workspace;
+}) {
   const rows = data.rows.map((x) => ({ ...x, n: x.cents / 100 })),
     issues = Object.fromEntries(rows.map((x) => [x.i, x.issue])),
     clients = data.clients.map((x) => x.name);
@@ -121,8 +134,8 @@ function WorkspaceView({
     [draft, K] = S(""),
     [simlog, L] = S<string[]>([]);
   const log = [...simlog, ...data.audit];
-  const editAllowed = ["Admin", "Buchhaltung"].includes(data.role),
-    approveAllowed = ["Admin", "Freigabe"].includes(data.role);
+  const editAllowed = data.rights.includes("Kontieren"),
+    approveAllowed = data.rights.includes("Freigeben");
   const r = rows.find((x) => x.i === id && (!scope || scope === x.c)),
     all = rows.filter((x) => !scope || x.c === scope),
     todo = all.filter((x) => x.s === "Offen"),
@@ -315,7 +328,10 @@ function WorkspaceView({
           <button
             className="primary"
             disabled={
-              !editAllowed || r.b || !!issues[id] || r.s === "Abgelehnt"
+              !data.rights.includes("Bankzuordnung") ||
+              r.b ||
+              !!issues[id] ||
+              r.s === "Abgelehnt"
             }
             onClick={() => update({ b: true }, "Zuordnung bestätigt")}
           >
@@ -568,6 +584,11 @@ function WorkspaceView({
             ))}
           </select>
           <div className="sp" />
+          {data.manager && (
+            <button className="chosen" onClick={onAdmin}>
+              Verwaltung
+            </button>
+          )}
           <button onClick={() => go(11)}>Simulationen</button>
           <select
             aria-label="Weitere Bereiche"

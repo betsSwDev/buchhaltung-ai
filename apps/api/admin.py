@@ -20,6 +20,12 @@ def setup(c):
         )
     c.execute(Path(__file__).with_name("schema.sql").read_text())
 
+    migrate(c)
+
+
+def migrate(c):
+    c.execute(Path(__file__).with_name("management.sql").read_text())
+
 
 def seed(c, tid):
     data = json.loads(Path(__file__).with_name("seed.json").read_text())
@@ -35,7 +41,7 @@ def seed(c, tid):
 
 def assign(c, tid, oid, role, ids):
     c.execute(
-        "INSERT INTO members VALUES (%s,%s,%s,true) ON CONFLICT(tenant,actor) DO UPDATE SET role=excluded.role,active=true",
+        "INSERT INTO members VALUES (%s,%s,%s,true) ON CONFLICT(tenant,actor) DO UPDATE SET role=excluded.role,active=true,manager=members.manager AND excluded.role='Admin'",
         (tid, oid, role),
     )
     c.execute("DELETE FROM assignments WHERE tenant=%s AND actor=%s", (tid, oid))
@@ -48,6 +54,14 @@ if __name__ == "__main__":
     with psycopg.connect(os.environ["ADMIN_URL"]) as c:
         if cmd == "init":
             setup(c)
+        elif cmd == "upgrade":
+            migrate(c)
+        elif cmd in ("manager", "unmanage"):
+            if not c.execute(
+                "UPDATE members SET manager=%s WHERE tenant=%s AND actor=%s AND role='Admin' RETURNING actor",
+                (cmd == "manager", UUID(args[0]), UUID(args[1])),
+            ).fetchone():
+                raise ValueError("Admin fehlt")
         elif cmd == "seed":
             seed(c, UUID(args[0]))
         elif cmd == "assign":

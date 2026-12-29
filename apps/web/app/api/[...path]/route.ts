@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
-  if (!/^\/api\/v1\/(workspace|tasks|operations|invoices\/\d+)$/.test(path))
+  if (!/^\/api\/v1\/(workspace|admin|tasks|operations|invoices\/\d+)$/.test(path))
     return new Response(null, { status: 404 });
   if (
     req.headers.get("x-a2") !== "1" ||
