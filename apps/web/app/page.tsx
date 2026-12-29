@@ -1,5 +1,6 @@
 "use client";
 import React, { useState as S } from "react";
+import { login, logout } from "./login";
 import { useWorkspace } from "./storage";
 import { Operations } from "./Operations";
 import {
@@ -74,8 +75,23 @@ export default function App() {
   const store = useWorkspace();
   if (store.error)
     return (
-      <main role="alert">
+      <main
+        role="alert"
+        style={{
+          margin: "12vh auto",
+          maxWidth: 460,
+          padding: 32,
+          background: "white",
+          borderRadius: 18,
+        }}
+      >
+        <h1>Buchhaltung.ai</h1>
         {store.error}
+        <p>
+          <button className="primary" onClick={login}>
+            Mit Microsoft anmelden
+          </button>
+        </p>
         <button onClick={() => location.reload()}>Neu laden</button>
       </main>
     );
@@ -88,8 +104,8 @@ function WorkspaceView({
   busy,
 }: ReturnType<typeof useWorkspace> & { data: import("./storage").Workspace }) {
   const rows = data.rows.map((x) => ({ ...x, n: x.cents / 100 })),
-    issues = rows.map((x) => x.issue),
-    clients = Array.from(new Set(rows.map((x) => x.c)));
+    issues = Object.fromEntries(rows.map((x) => [x.i, x.issue])),
+    clients = data.clients.map((x) => x.name);
   type Invoice = (typeof rows)[number];
   let [page, T] = S(0),
     [id, I] = S(0),
@@ -105,7 +121,9 @@ function WorkspaceView({
     [draft, K] = S(""),
     [simlog, L] = S<string[]>([]);
   const log = [...simlog, ...data.audit];
-  let r = rows[id],
+  const editAllowed = ["Admin", "Buchhaltung"].includes(data.role),
+    approveAllowed = ["Admin", "Freigabe"].includes(data.role);
+  const r = rows.find((x) => x.i === id && (!scope || scope === x.c)),
     all = rows.filter((x) => !scope || x.c === scope),
     todo = all.filter((x) => x.s === "Offen"),
     risk = all.filter((x) => x.s === "Klärung"),
@@ -124,6 +142,7 @@ function WorkspaceView({
     E(false);
   }
   function update(obj: Partial<Invoice>, msg: string) {
+    if (!r) return;
     const action = obj.k
       ? "edit"
       : obj.b
@@ -254,7 +273,7 @@ function WorkspaceView({
       {!risk.length && <p>Keine Klärungsfälle.</p>}
     </article>
   );
-  let detail = (
+  let detail = r && (
     <article className="detail">
       <div className="line">
         <h3>{page === 5 ? "Bankabgleich" : "Beleg prüfen"}</h3>
@@ -295,7 +314,9 @@ function WorkspaceView({
           </p>
           <button
             className="primary"
-            disabled={r.b || !!issues[id] || r.s === "Abgelehnt"}
+            disabled={
+              !editAllowed || r.b || !!issues[id] || r.s === "Abgelehnt"
+            }
             onClick={() => update({ b: true }, "Zuordnung bestätigt")}
           >
             {r.b ? "Zugeordnet" : "Zuordnung bestätigen"}
@@ -331,6 +352,7 @@ function WorkspaceView({
           ) : (
             <div className="actions">
               <button
+                disabled={!editAllowed}
                 onClick={() => {
                   K(r.k);
                   E(true);
@@ -339,14 +361,14 @@ function WorkspaceView({
                 Bearbeiten
               </button>
               <button
-                disabled={r.b || r.s !== "Offen"}
+                disabled={!approveAllowed || r.b || r.s !== "Offen"}
                 onClick={() => update({ s: "Abgelehnt" }, "Abgelehnt")}
               >
                 Ablehnen
               </button>
               <button
                 className="primary"
-                disabled={r.s !== "Offen" || !!issues[id]}
+                disabled={!approveAllowed || r.s !== "Offen" || !!issues[id]}
                 onClick={() => update({ s: "Freigegeben" }, "Freigegeben")}
               >
                 Freigeben
@@ -431,7 +453,7 @@ function WorkspaceView({
     <article>
       <h3>Aktivitäten im Testbestand</h3>
       <p>
-        Rolle · Buchhaltung · Freigabe für eigene Vorgänge im Testbestand.
+        Rolle · {data.role}
         Zahlungsverkehr deaktiviert.
       </p>
       {log.length ? (
@@ -486,7 +508,10 @@ function WorkspaceView({
   ) : page === 12 ? (
     <article>
       <h2>{scope}</h2>
-      <p>Mandant 00{42 + clients.indexOf(scope)} · SKR03 · Dezember 2026</p>
+      <p>
+        Mandant {data.clients.find((x) => x.name === scope)?.id} · SKR03 ·
+        Dezember 2026
+      </p>
       {choices(
         [
           "Dokumente",
@@ -520,7 +545,7 @@ function WorkspaceView({
           </button>
         );
       })}
-      <i>CD</i>
+      <button onClick={logout}>{data.role} · Abmelden</button>
     </nav>
   );
   return (
@@ -581,7 +606,7 @@ function WorkspaceView({
           <h1>
             {page
               ? names[page] || extra[page - 5]
-              : scope || "Guten Morgen, Christian"}
+              : scope || "Kanzleiübersicht"}
           </h1>
           <small>
             <CalendarDays /> Dienstag, 29. Dezember 2026
@@ -633,7 +658,8 @@ function WorkspaceView({
                     <div>
                       {c}
                       <small>
-                        Nr. 00{42 + clients.indexOf(c)} · Digitale Akte
+                        Nr. {data.clients.find((x) => x.name === c)?.id} ·
+                        Digitale Akte
                       </small>
                     </div>
                     <ChevronRight />

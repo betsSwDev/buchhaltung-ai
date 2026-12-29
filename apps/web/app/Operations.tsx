@@ -23,18 +23,20 @@ export function Operations({
 }) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const state = { ...data.operations, ...draft },
-    tasks = data.tasks;
-  const key = (i: number) => [page, page === 9 ? "" : scope, i].join("/");
+    tasks = data.tasks.filter((t) => t.scope === scope);
+  const key = (i: number) => [page, scope, i].join("/");
   const change = (key: string, value: string) => {
     if (key.endsWith("h")) setDraft({ ...draft, [key]: value });
     else void send("operations", { key, value });
   };
-  if (page === 6 && !scope)
-    return (
-      <article>
-        Bitte oben einen Mandanten für die Lohnprüfung auswählen.
-      </article>
-    );
+  if (
+    data.role !== "Admin" &&
+    (page === 9 ||
+      (page === 6 && data.role !== "Lohn") ||
+      data.role === "Lesen")
+  )
+    return <article>Keine Bearbeitungsrechte.</article>;
+  if (!scope) return <article>Bitte oben einen Mandanten auswählen.</article>;
   const items =
     page === 6
       ? people

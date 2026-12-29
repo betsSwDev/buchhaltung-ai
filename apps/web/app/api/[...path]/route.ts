@@ -9,13 +9,13 @@ async function proxy(req: NextRequest) {
       new URL(req.headers.get("origin")!).host !== req.headers.get("host"))
   )
     return new Response(null, { status: 403 });
-  if (!process.env.API_TOKEN || !process.env.API_URL)
+  if (!process.env.API_URL)
     return new Response(null, { status: 503 });
   try {
     const r = await fetch(process.env.API_URL + path, {
       method: req.method,
       headers: {
-        Authorization: "Bearer " + process.env.API_TOKEN,
+        Authorization: req.headers.get("authorization") || "",
         "Content-Type": "application/json",
       },
       cache: "no-store",

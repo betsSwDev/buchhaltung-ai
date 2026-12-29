@@ -1,5 +1,16 @@
 from fastmcp import FastMCP
-from db import invoices
+from identity import identity, session
+from contextlib import contextmanager
+from sqlalchemy import text
+import os
+
+
+def invoices():
+    with contextmanager(session)(
+        *identity("Bearer " + os.getenv("MCP_ACCESS_TOKEN", ""))
+    ) as c:
+        return list(c.scalars(text("select payload from invoices")))
+
 
 mcp = FastMCP("Buchhaltung A2 – Testdaten")
 
@@ -7,7 +18,10 @@ mcp = FastMCP("Buchhaltung A2 – Testdaten")
 @mcp.tool
 def list_clients() -> list[str]:
     """Mandanten der lokalen Testkanzlei lesen."""
-    return sorted({x["c"] for x in invoices()})
+    with contextmanager(session)(
+        *identity("Bearer " + os.getenv("MCP_ACCESS_TOKEN", ""))
+    ) as c:
+        return list(c.scalars(text("select name from clients order by name")))
 
 
 @mcp.tool

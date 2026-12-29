@@ -1,33 +1,48 @@
-# Buchhaltung.ai A2 – lokaler Integrationsstand
-Ein **einziger gemeinsamer Testbestand** für die gesamte lokale Installation. Nur synthetische Daten verwenden. Kein Login, keine Mandantentrennung als Sicherheitsgrenze, keine produktiven Buchungen, kein Versand. Der Mandantenfilter ist eine Ansicht. Keine Verbindung zu Cloud, LLM oder Fachsoftware. Authentifizierung zwischen Webserver und API ersetzt keine Benutzeranmeldung.
+# AP1 – lokale Testkanzlei
 
-## Start aus dem Repository-Stamm
-Docker mit Compose v2 und Bash vorausgesetzt. Umgebungsvariablen nur lokal setzen, nicht einchecken.
+Eine Entra-Organisation pro Installation. Die 400 Buchhaltungsmandanten sind fachliche Datensätze innerhalb dieser Organisation. Keine Übernahme aus A2, keine echten Daten verwenden. Das Compose-Projekt verwendet ein eigenes Volume. Kein Deployment.
 
-    export DB_PASSWORD="$(openssl rand -hex 24)"
-    export API_TOKEN="$(openssl rand -hex 32)"
+## Vorbereitung für einen späteren Anmeldetest
+
+Zwei Single-Tenant-App-Registrierungen im gleichen Verzeichnis. Die API fordert Access Tokens v2 an (api.requestedAccessTokenVersion = 2) und stellt den delegierten Scope api://<API-ID>/access_as_user bereit. Der SPA diesen Scope zuweisen und gemäß Verzeichnisrichtlinie genehmigen. SPA-Redirect http://localhost:3000/auth und für die Abmeldung http://localhost:3000/ registrieren. Keine Client Secrets. Die SPA nutzt MSAL Redirect und Sitzungsspeicher. FastAPI prüft Microsoft-Signatur, Zeit, Issuer, Audience, tid, azp, Version und Scope. Benutzerkennung ist die Objekt-ID im Kanzleiverzeichnis, keine E-Mail-Adresse.
+
+Im Repository-Stamm mit Bash und Docker Compose v2. Passwörter einmal erzeugen, getrennt sicher verwahren und bei Neustarts wiederverwenden. Variablen durch die tatsächlichen GUIDs ersetzen.
+
+    export DB_PASSWORD="$(openssl rand -hex 32)"
+    export RUNTIME_PASSWORD="$(openssl rand -hex 32)"
+    export ENTRA_TENANT_ID="<Verzeichnis-ID>"
+    export ENTRA_API_ID="<API-Client-ID>"
+    export ENTRA_SPA_ID="<SPA-Client-ID>"
+    export USER_OID="<Benutzer-Objekt-ID>"
     docker compose config --quiet
-    docker compose up --build
+    docker compose build init api web
+    docker compose run --rm init
+    docker compose run --rm init python admin.py seed "$ENTRA_TENANT_ID"
+    docker compose run --rm init python admin.py assign "$ENTRA_TENANT_ID" "$USER_OID" Buchhaltung 42,43
+    docker compose up db api web
 
-http://127.0.0.1:3000 öffnen. DB und API sind nur im Compose-Netz erreichbar. DB_PASSWORD für weitere Starts desselben Volumes lokal sicher aufbewahren und wiederverwenden. Mit docker compose down beenden. Das Volume bleibt erhalten. Der erste Start legt Tabellen und zwölf Musterbelege an. Keine automatische Übernahme von Browserdaten.
+Init und Seed einmalig auf leerer Datenbank. Seed erzeugt Nummern 42 bis 441, davon sechs mit Testbelegen. http://localhost:3000 öffnen. Verwaltung ausschließlich über das separate Admin-Profil. Beispiele:
 
-## Lokal ohne Docker
-Python 3.12, PostgreSQL 16, Node 24. Eine leere Testdatenbank mit eigenem Benutzer und Schema-Rechten bereitstellen. Im Ordner apps/api:
+    docker compose run --rm init python admin.py add "$ENTRA_TENANT_ID" 442 "Beispiel GmbH"
+    docker compose run --rm init python admin.py assign "$ENTRA_TENANT_ID" "$USER_OID" Lesen 442
+    docker compose run --rm init python admin.py disable "$ENTRA_TENANT_ID" "$USER_OID"
 
-    python -m venv .venv
-    source .venv/bin/activate
-    pip install -r requirements.txt
-    export DATABASE_URL='postgresql+psycopg://USER:PASSWORD@127.0.0.1:5432/a2'
-    export API_TOKEN="$(openssl rand -hex 32)"
-    uvicorn main:app --host 127.0.0.1 --port 8000
+Assign ersetzt alle Zuweisungen und die Rolle atomar und aktiviert den Benutzer wieder. Disable sperrt neue Zugriffe ab der nächsten Anfrage. Bereits geladene Daten bleiben bis zum Schließen oder Neuladen sichtbar. access_history protokolliert Verwaltungsänderungen unter dem SQL-Konto. Die API hat darauf keinen Zugriff.
 
-Platzhalter ersetzen. Den gleichen API_TOKEN im Terminal für apps/web setzen. Nicht in NEXT_PUBLIC_* kopieren.
+## Rechte pro zugewiesenem Mandanten
 
-## Schnittstellen
-GET /api/v1/workspace liefert Rechnungen in Cent, Aufgaben, Betriebsdaten und die letzten 200 Protokolleinträge. POST /api/v1/invoices/{id} nimmt revision, action (edit, approve, reject oder match) und bei edit account entgegen. LangGraph validiert den Übergang lokal. PostgreSQL sperrt die Zeile, prüft die Version und speichert Vorher/Nachher in derselben Transaktion. Bei Konflikt 409 und neu laden. POST /api/v1/tasks und /api/v1/operations speichern Aufgaben, Status, Stunden und simulierte Verbindungen. Direkte API-Anfragen benötigen Authorization: Bearer mit API_TOKEN. OpenAPI lokal unter /docs.
-FastMCP läuft separat auf Anforderung über stdio. Nach Initialisierung mit docker compose exec -T api python tools.py oder lokal python tools.py starten. Nur list_clients und open_invoices, kein Netzlistener. Nur für vertrauenswürdige lokale Clients. Keine ChatGPT-Verbindung eingerichtet.
+| Rolle | Rechte |
+|---|---|
+| Lesen | Belege und gemeinsame Aufgaben lesen |
+| Buchhaltung | Zusätzlich Kontierung, Bankzuordnung, Aufgaben bearbeiten |
+| Freigabe | Belege lesen, freigeben oder ablehnen, Aufgaben bearbeiten |
+| Lohn | Lohnprüfung und gemeinsame Aufgaben bearbeiten, keine Belege |
+| Admin | Alle Fachaktionen einschließlich simulierter Verbindungen und Einsicht ins Mandantenprotokoll |
+
+Eine Rolle je Benutzer und Kanzlei. Auch Admin benötigt Zuweisungen. Keine vertraulichen Lohndaten in gemeinsame Aufgaben schreiben. Kein erzwungenes Vier-Augen-Prinzip für Admin. Fachaktionen werden mit Objekt-ID und Mandant protokolliert. Der Ansichtsfilter im Browser begrenzt keine Rechte.
+
+Der API-Prozess verwendet ausschließlich ap1_runtime. Die sieben Fachtabellen erzwingen RLS. Transaktionslokaler Kontext stammt aus dem validierten Token. Die API unterscheidet Freigabe und Bearbeitung desselben JSON-Felds. Die Datenbank beschränkt Zeilen und schreibberechtigte Rollen. Die Laufzeit-Zugangsdaten sind vertraulich, da ein direkter SQL-Client den Sitzungskontext selbst setzen könnte. Keine SQL-Schnittstelle für Endnutzer. FastMCP nur lokal über stdio pro Person mit DATABASE_URL und kurzlebigem delegierten MCP_ACCESS_TOKEN, keine automatische Erneuerung.
 
 ## Tests
-Im API-Verzeichnis DATABASE_URL auf eine separate Datenbank mit Endung _test richten und python -m pytest -q ausführen. Die Tests schreiben dort Musterwerte. Für den Browsertest eine separate frische Demo-Datenbank verwenden. Siehe apps/web/README.md.
 
-Vor einem Kanzleieinsatz fehlen unter anderem echte Benutzeridentitäten, serverseitige Rollen und Mandantenisolation, versionierte Schemamigrationen, Backup- und Aufbewahrungskonzept, manipulationsgeschützte Nachweise und geprüfte Fachschnittstellen. Das Prüfprotokoll ist ein Entwicklungsprotokoll. Die lokale Demo darf nicht öffentlich erreichbar sein.
+In apps/api mit installierten requirements.txt und isoliertem PostgreSQL eine leere Datenbank mit Endung _test verwenden. ADMIN_URL (postgresql://, Bootstrap-Konto), DATABASE_URL (postgresql+psycopg://, ap1_runtime), RUNTIME_PASSWORD setzen. Dann python -m pytest -q. Frische Datenbank pro Durchlauf, bei bestehender Rolle dasselbe Kennwort verwenden. Test signiert lokale JWTs und ersetzt nur die Microsoft-Schlüsselquelle. Kein echter Entra-Login, kein Lasttest.

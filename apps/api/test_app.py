@@ -1,38 +1,154 @@
-import os, asyncio
-from fastapi.testclient import TestClient
-from main import app
-from fastmcp import Client
-from tools import mcp
-from db import engine
+import time, os, asyncio
+from uuid import uuid4
+from contextlib import contextmanager
+from types import SimpleNamespace
+import psycopg, jwt, pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+from fastapi.testclient import TestClient
+from fastmcp import Client
+import identity, admin
+from tools import mcp
+from main import app
+from db import engine, verify
 
 
-def test_local():
+def test_ap1(monkeypatch):
+    tid, other, oid, spa, aud = [str(uuid4()) for _ in range(5)]
     assert engine.url.database.endswith("_test")
-    with TestClient(app) as c:
-        path = "/api/v1/workspace"
-        assert c.get(path).status_code == 401
-        c.headers["Authorization"] = "Bearer " + os.environ["API_TOKEN"]
+    with psycopg.connect(os.environ["ADMIN_URL"]) as c:
+        assert c.info.dbname == engine.url.database
+        admin.setup(c)
+        for t in (tid, other):
+            admin.seed(c, t)
+            admin.assign(c, t, oid, "Admin", range(42, 442))
+    for k, v in dict(TENANT=tid, API=aud, SPA=spa).items():
+        monkeypatch.setenv("ENTRA_" + k + "_ID", v)
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setattr(
+        identity,
+        "keys",
+        lambda t: SimpleNamespace(
+            get_signing_key_from_jwt=lambda x: SimpleNamespace(key=key.public_key())
+        ),
+    )
+    now = int(time.time())
 
-        def post(i, action, revision, **extra):
-            return c.post(
+    def token(**kw):
+        claims = dict(
+            tid=tid,
+            oid=oid,
+            azp=spa,
+            aud=aud,
+            iss=f"https://login.microsoftonline.com/{tid}/v2.0",
+            scp="access_as_user",
+            ver="2.0",
+            sub="test",
+            iat=now,
+            nbf=now,
+            exp=now + 600,
+        )
+        return jwt.encode(claims | kw, key, algorithm="RS256")
+
+    def role(name):
+        with psycopg.connect(os.environ["ADMIN_URL"]) as c:
+            admin.assign(c, tid, oid, name, [43])
+
+    with TestClient(app) as api:
+        path = "/api/v1/workspace"
+
+        def get():
+            return api.get(path)
+
+        assert get().status_code == 401
+        forged = jwt.encode(
+            jwt.decode(token(), options={"verify_signature": False}),
+            rsa.generate_private_key(public_exponent=65537, key_size=2048),
+            algorithm="RS256",
+        )
+        api.headers["Authorization"] = "Bearer " + forged
+        assert get().status_code == 401
+        for bad in [
+            dict(tid=other),
+            dict(aud=spa),
+            dict(azp=aud),
+            dict(exp=now - 1),
+            dict(scp="other"),
+            dict(iss="other"),
+        ]:
+            api.headers["Authorization"] = "Bearer " + token(**bad)
+            assert get().status_code == 401
+        api.headers["Authorization"] = "Bearer " + token(oid=str(uuid4()))
+        assert get().status_code == 403
+        api.headers["Authorization"] = "Bearer " + token()
+        assert len(get().json()["clients"]) == 400
+        assert len(get().json()["rows"]) == 12
+
+        def post(i, action, revision=0, **extra):
+            return api.post(
                 "/api/v1/invoices/" + str(i),
                 json=dict(action=action, revision=revision, **extra),
-            )
+            ).status_code
 
-        assert post(0, "approve", 0).status_code == 409
-        x = c.get(path).json()["rows"][1]
-        assert post(1, "approve", x["revision"]).status_code == 200
-        assert post(1, "approve", x["revision"]).status_code == 409
-        assert post(1, "edit", x["revision"] + 1, account="1234").json()["s"] == "Offen"
-        assert post(1, "approve", x["revision"] + 2, cents=1).status_code == 422
-        assert c.get(path).json()["audit"]
+        assert post(0, "approve") == 409
+        role("Admin")
+        assert len(get().json()["clients"]) == 1
+        assert post(0, "approve") == 404
+        for t, i in [(tid, 42), (other, 43)]:
+            with (
+                pytest.raises(DBAPIError),
+                contextmanager(identity.session)(tid, oid) as db,
+            ):
+                db.execute(
+                    text(
+                        "insert into tasks(tenant,client,name,due) values (:t,:i,'x',current_date)"
+                    ),
+                    dict(t=t, i=i),
+                )
+        with engine.begin() as db:
+            verify(db)
+            assert db.scalar(text("select count(*) from clients")) == 0
+        role("Lesen")
+        assert post(1, "approve") == 403
+        role("Freigabe")
+        assert post(1, "approve") == 200
+        assert post(1, "approve") == 409
+        assert get().json()["audit"]
+        role("Buchhaltung")
+        assert post(1, "approve") == 403
+        assert post(1, "edit", 1, account="1234") == 200
+        assert (
+            api.post(
+                "/api/v1/tasks",
+                json=dict(name="Prüfen", scope="Berg & Sohn KG", date="2026-12-30"),
+            ).status_code
+            == 201
+        )
+        assert len(get().json()["tasks"]) == 1
 
-        async def verify():
-            async with Client(mcp) as client:
-                assert len(await client.list_tools()) == 2
-                assert (
-                    await client.call_tool("open_invoices", {"client": x["c"]})
+        def op():
+            return api.post(
+                "/api/v1/operations", json=dict(key="6/Berg & Sohn KG/0h", value="3")
+            ).status_code
+
+        assert op() == 403
+        role("Lohn")
+        assert op() == 200 and get().json()["rows"] == []
+        role("Lesen")
+        assert get().json()["operations"] == {}
+        monkeypatch.setenv("MCP_ACCESS_TOKEN", token())
+
+        async def check():
+            async with Client(mcp) as tool:
+                assert (await tool.call_tool("list_clients", {})).data == [
+                    "Berg & Sohn KG"
+                ]
+                assert not (
+                    await tool.call_tool("open_invoices", {"client": "Nordlicht GmbH"})
                 ).data
 
-        asyncio.run(verify())
+        asyncio.run(check())
+        with psycopg.connect(os.environ["ADMIN_URL"]) as c:
+            c.execute("update members set active=false where tenant=%s", (tid,))
+        assert get().status_code == 403

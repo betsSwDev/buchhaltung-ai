@@ -1,3 +1,4 @@
+import { bearer } from "./login";
 import { useEffect, useState, useRef } from "react";
 export type Invoice = {
   i: number;
@@ -11,6 +12,8 @@ export type Invoice = {
   revision: number;
 };
 export type Workspace = {
+  role: string;
+  clients: { id: number; name: string }[];
   rows: Invoice[];
   audit: string[];
   operations: Record<string, string>;
@@ -19,15 +22,21 @@ export type Workspace = {
 async function request(path: string, body?: object) {
   const r = await fetch("/api/v1/" + path, {
     method: body ? "POST" : "GET",
-    headers: { "X-A2": "1", "Content-Type": "application/json" },
+    headers: {
+      Authorization: await bearer(),
+      "X-A2": "1",
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify(body),
     cache: "no-store",
   });
   if (!r.ok)
     throw Error(
-      r.status === 409
-        ? "Konflikt oder gesperrte Aktion. Bitte neu laden."
-        : "API-Fehler " + r.status + ". Daten vor erneutem Versuch prüfen.",
+      r.status === 403
+        ? "Kein Zugriff. Bitte Berechtigungen prüfen."
+        : r.status === 409
+          ? "Konflikt oder gesperrte Aktion. Bitte neu laden."
+          : "API-Fehler " + r.status + ". Daten vor erneutem Versuch prüfen.",
     );
   return r.json();
 }

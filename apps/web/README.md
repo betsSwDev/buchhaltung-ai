@@ -1,20 +1,5 @@
-# A2 Premium – Next.js mit FastAPI
-Start über Compose und lokale Voraussetzungen siehe [Backend](../api/README.md). Alternativ in apps/web mit demselben API_TOKEN wie im Backend:
+# A2 Premium mit AP1
 
-    export API_URL=http://127.0.0.1:8000
-    npm ci
-    npm run check
-    npm run build
-    npm start -- -H 127.0.0.1
+[Lokale Einrichtung, Entra und Rollen](../api/README.md). Für den Einzelstart zusätzlich API_URL auf den internen FastAPI-Ursprung setzen. Keine Datenbankkennwörter im Webprozess. npm ci, npm run build und npm start. Für die SPA localhost verwenden. Die Rückkehrseite /auth verarbeitet die MSAL-Antwort. Die API erhält das delegierte Zugriffstoken über den Next.js-Proxy. Kein gemeinsames API-Token und kein Demo-Login.
 
-Für Entwicklung npm run dev -- -H 127.0.0.1 verwenden. Der Next.js-Server vermittelt die API-Aufrufe. Keine lokalen Browserdaten werden importiert. Ohne API zeigt die App einen Fehler an.
-
-Übersicht, Posteingang, Mandanten, Akte, Freigaben, Buchungen, Bankabgleich und Auswertungen basieren auf dem gemeinsamen Testbestand. Für Lohnprüfung zuerst einen Mandanten auswählen. Aufgaben, Stunden, simulierte Verbindungszustände und Aktionsprotokoll liegen in PostgreSQL. Die zwölf Schulungsszenarien bleiben im Browser und der Assistent filtert regelbasiert. Keine externen Zugriffe oder echten Zahlungsfunktionen.
-
-Browser-Smoke-Test nur mit frischen Testdaten, da er Rechnungen, Aufgaben und Prüfstatus verändert:
-
-    python -m pip install playwright
-    python -m playwright install chromium
-    python tests/smoke.py
-
-WEB_URL und CHROMIUM können für lokale Tests gesetzt werden.
+Der Playwright-Test tests/smoke.py prüft die abgemeldete Ansicht über WEB_URL. Optional den Browserpfad in CHROMIUM setzen.
