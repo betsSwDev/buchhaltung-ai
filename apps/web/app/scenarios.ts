@@ -1,0 +1,85 @@
+export const scenarios = [
+  [
+    "Rechnung an Lexware",
+    "Bürohaus Kern · RE-4710 · 1.190,00 €",
+    "PDF prüfen|Netto 1.000,00 €, USt. 190,00 €, Konto 4930. Kein Duplikat.",
+    "Stapel freigeben|In Lexware Premium importiert. Journalbestätigung fehlt.",
+    "Journal abgleichen|Journal J-82 bestätigt den Betrag und die Belegnummer.",
+  ],
+  [
+    "Stammdaten synchronisieren",
+    "CRM und Dateiablage · Leserechte erteilt",
+    "Änderungen suchen|2 geänderte Ordner und 1 neuer Kontakt.",
+    "Referenzen übernehmen|3 Verweise aktualisiert. Keine Originale kopiert.",
+  ],
+  [
+    "Steuerbescheid prüfen",
+    "Bescheid vom 15.12. · Bekanntgabe offen",
+    "Quelle prüfen|Eingang am 18.12. dokumentiert. Interne Wiedervorlage am 30.12. vorgeschlagen.",
+    "Wiedervorlage bestätigen|Prüftermin für das Steuerteam vorgemerkt. Gesetzliche Frist separat prüfen.",
+  ],
+  [
+    "Lohnlauf vorbereiten",
+    "November · Personalnummer 017",
+    "Stunden prüfen|152 Stunden, 8 weniger als im Oktober. Fehlzeit belegt.",
+    "Variablen freigeben|Fachsoftware bestätigt 152 Stunden. Keine Auszahlung.",
+  ],
+  [
+    "ADDISON ohne API",
+    "BWA November · Nur Lesezugriff",
+    "Bridge starten|Mandant und Monat in der isolierten Windows-Sitzung bestätigt.",
+    "Export prüfen|Bericht und Zielakte stimmen überein.",
+  ],
+  [
+    "Mandant unklar",
+    "Zwei gleichnamige Firmen im Posteingang",
+    "Kennzeichen vergleichen|Steuernummer fehlt. Keine sichere Zuordnung möglich.",
+    "Zur Klärung geben|Geschützte Prüfaufgabe erstellt. Keine Ablage.",
+  ],
+  [
+    "Rechnung doppelt",
+    "RE-4704 erneut als Scan erhalten",
+    "Belegdaten vergleichen|Datei abweichend, Lieferant, Nummer und Betrag identisch.",
+    "Dublette bestätigen|Zweiter Eingang verknüpft. Keine neue Buchung.",
+  ],
+  [
+    "Geänderter Betrag",
+    "Freigabe für Version 3 über 119,00 €",
+    "Version 4 laden|Neuer Betrag 1.190,00 €. Freigabe erloschen.",
+    "Erneut vorlegen|Ausführung gesperrt. Neue Prüfung erforderlich.",
+  ],
+  [
+    "Neue Bankverbindung",
+    "Weber Technik · IBAN endet jetzt auf 9216",
+    "Stammdaten prüfen|Gespeicherte IBAN endet auf 1734. Zweite Freigabe fehlt.",
+    "Rückruf vormerken|Änderung gesperrt. Bekannten Kontakt unabhängig prüfen.",
+  ],
+  [
+    "Netzausfall nach Import",
+    "Stapel S-48 · Übertragung gestartet",
+    "Verbindung unterbrechen|Ergebnis unbekannt. Erneute Übertragung gesperrt.",
+    "Zielsystem abgleichen|S-48 bereits vorhanden. Kein erneuter Import. Journalstatus offen.",
+  ],
+  [
+    "Manipulierter Beleg",
+    "PDF enthält eine fremde Handlungsanweisung",
+    "Inhalt isolieren|Unzulässige Anforderung erkannt. Kein Werkzeug aufgerufen.",
+    "In Quarantäne verschieben|Sicherheitsfall protokolliert. Keine Daten versendet.",
+  ],
+  [
+    "Fremder Mandantenzugriff",
+    "Zugriff auf eine nicht zugewiesene Akte",
+    "Rollen prüfen|Berechtigung fehlt. Kein Abruf aus Suche oder Dokumentenspeicher.",
+    "Zugriff sperren|Ablehnung ohne fremde Dokumentinhalte protokolliert.",
+  ],
+];
+export const extra = [
+  "Bankabgleich",
+  "Lohnbuchhaltung",
+  "Fristen & Aufgaben",
+  "Auswertungen",
+  "Integrationen",
+  "Prüfprotokoll & Sicherheit",
+  "Simulationen",
+  "Mandantenakte",
+];
