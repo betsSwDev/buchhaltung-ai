@@ -1,0 +1,40 @@
+name: buchhaltung-a2-local
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: a2
+      POSTGRES_USER: a2
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set a local hex password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U a2 -d a2"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build: ./apps/api
+    environment:
+      DATABASE_URL: postgresql+psycopg://a2:${DB_PASSWORD}@db:5432/a2
+      API_TOKEN: ${API_TOKEN:?Set a local token}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request as u,os; u.urlopen(u.Request('http://127.0.0.1:8000/api/v1/workspace',headers={'Authorization':'Bearer '+os.environ['API_TOKEN']}),timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  web:
+    build: ./apps/web
+    environment:
+      API_URL: http://api:8000
+      API_TOKEN: ${API_TOKEN:?Set a local token}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  pgdata:

@@ -1,24 +1,60 @@
-import { useEffect, useState } from "react";
-export function useLocal<T>(key: string, initial: T) {
-  const [value, set] = useState(initial);
-  const [ready, start] = useState(false);
-  const name = "buchhaltung.a2.1." + key;
-  useEffect(() => {
+import { useEffect, useState, useRef } from "react";
+export type Invoice = {
+  i: number;
+  f: string;
+  c: string;
+  issue: string;
+  cents: number;
+  k: string;
+  s: string;
+  b: boolean;
+  revision: number;
+};
+export type Workspace = {
+  rows: Invoice[];
+  audit: string[];
+  operations: Record<string, string>;
+  tasks: { name: string; date: string; scope: string }[];
+};
+async function request(path: string, body?: object) {
+  const r = await fetch("/api/v1/" + path, {
+    method: body ? "POST" : "GET",
+    headers: { "X-A2": "1", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  if (!r.ok)
+    throw Error(
+      r.status === 409
+        ? "Konflikt oder gesperrte Aktion. Bitte neu laden."
+        : "API-Fehler " + r.status + ". Daten vor erneutem Versuch prüfen.",
+    );
+  return r.json();
+}
+export function useWorkspace() {
+  const [data, set] = useState<Workspace>(),
+    [error, fail] = useState(""),
+    [busy, wait] = useState(false);
+  const pending = useRef(false);
+  async function send(path?: string, body?: object) {
+    if (pending.current) return false;
+    pending.current = true;
+    wait(true);
     try {
-      const raw = localStorage.getItem(name);
-      if (raw) set(JSON.parse(raw));
-    } catch {
-      console.warn("Lokale Daten nicht verfügbar");
+      if (path) await request(path, body);
+      set(await request("workspace"));
+      fail("");
+      return true;
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "Verbindung fehlgeschlagen");
+      return false;
+    } finally {
+      pending.current = false;
+      wait(false);
     }
-    start(true);
-  }, [name]);
+  }
   useEffect(() => {
-    if (ready)
-      try {
-        localStorage.setItem(name, JSON.stringify(value));
-      } catch {
-        console.warn("Speichern fehlgeschlagen");
-      }
-  }, [ready, value, name]);
-  return [value, set] as const;
+    void send();
+  }, []);
+  return { data, error, busy, send };
 }

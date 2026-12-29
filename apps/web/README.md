@@ -1,25 +1,20 @@
-# Buchhaltung.ai · A2 Premium
-Next.js App Router, React, TypeScript (strict). Node.js 22 oder 24 und npm. Im Verzeichnis apps/web ausführen:
+# A2 Premium – Next.js mit FastAPI
+Start über Compose und lokale Voraussetzungen siehe [Backend](../api/README.md). Alternativ in apps/web mit demselben API_TOKEN wie im Backend:
 
+    export API_URL=http://127.0.0.1:8000
     npm ci
-    npm run dev
-
-http://localhost:3000 öffnen. Für den lokalen Produktionsbuild:
-
     npm run check
     npm run build
-    npm start
+    npm start -- -H 127.0.0.1
 
-Optionaler Smoke-Test bei laufender App in einer eigenen Python-Umgebung:
+Für Entwicklung npm run dev -- -H 127.0.0.1 verwenden. Der Next.js-Server vermittelt die API-Aufrufe. Keine lokalen Browserdaten werden importiert. Ohne API zeigt die App einen Fehler an.
+
+Übersicht, Posteingang, Mandanten, Akte, Freigaben, Buchungen, Bankabgleich und Auswertungen basieren auf dem gemeinsamen Testbestand. Für Lohnprüfung zuerst einen Mandanten auswählen. Aufgaben, Stunden, simulierte Verbindungszustände und Aktionsprotokoll liegen in PostgreSQL. Die zwölf Schulungsszenarien bleiben im Browser und der Assistent filtert regelbasiert. Keine externen Zugriffe oder echten Zahlungsfunktionen.
+
+Browser-Smoke-Test nur mit frischen Testdaten, da er Rechnungen, Aufgaben und Prüfstatus verändert:
 
     python -m pip install playwright
     python -m playwright install chromium
     python tests/smoke.py
 
-Der Test benutzt einen frischen Browserkontext. WEB_URL und CHROMIUM können für lokale Tests gesetzt werden.
-
-## Funktionsumfang
-Übersicht, Posteingang, Mandanten, Mandantenakte, Freigaben, Buchungen und Bankabgleich verwenden denselben fiktiven Datenbestand. Weitere Bereiche enthält Lohnprüfung (Mandant auswählen), Aufgaben und Fristen, Auswertungen, simulierte Integrationen und das lokale Prüfprotokoll. Der Assistent filtert offene Belege und Klärungsfälle regelbasiert. Zwölf geführte Simulationen laufen getrennt von den Rechnungen.
-
-## Grenzen
-Nur für Testdaten. Kein Login, keine echte Berechtigungsprüfung, keine revisionssichere Speicherung, keine Modell- oder Herstelleranbindung. Keine echten Lohnläufe, Buchungen oder Zahlungen. Die Browserdaten sind für alle Benutzer desselben Browserprofils sichtbar. Zum Zurücksetzen die lokalen Schlüssel mit Präfix buchhaltung.a2.1. entfernen und die Seite neu laden. Vor produktivem Einsatz Datenzugriff, Freigaben und Nachweise über autorisierte serverseitige Dienste implementieren.
+WEB_URL und CHROMIUM können für lokale Tests gesetzt werden.

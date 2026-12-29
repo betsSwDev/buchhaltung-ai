@@ -1,4 +1,5 @@
-import { useLocal } from "./storage";
+import { useState } from "react";
+import type { Workspace, useWorkspace } from "./storage";
 const people = ["M. Weber", "J. Maas", "A. Klein"];
 const links = [
   "Lexware Premium",
@@ -12,18 +13,22 @@ const links = [
 export function Operations({
   page,
   scope,
-  record,
+  data,
+  send,
 }: {
   page: number;
   scope: string;
-  record: (text: string) => void;
+  data: Workspace;
+  send: ReturnType<typeof useWorkspace>["send"];
 }) {
-  const [state, set] = useLocal<Record<string, string>>("operations", {});
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const state = { ...data.operations, ...draft },
+    tasks = data.tasks;
   const key = (i: number) => [page, page === 9 ? "" : scope, i].join("/");
-  const change = (k: string, v: string) => set({ ...state, [k]: v });
-  const [tasks, save] = useLocal<
-    { name: string; date: string; scope: string }[]
-  >("tasks", []);
+  const change = (key: string, value: string) => {
+    if (key.endsWith("h")) setDraft({ ...draft, [key]: value });
+    else void send("operations", { key, value });
+  };
   if (page === 6 && !scope)
     return (
       <article>
@@ -57,8 +62,8 @@ export function Operations({
             const f = new FormData(e.currentTarget);
             const name = String(f.get("name")).trim();
             if (!name) return;
-            save([...tasks, { name, date: String(f.get("date")), scope }]);
-            record("Aufgabe angelegt · " + name);
+            void send("tasks", { name, date: String(f.get("date")), scope });
+
             e.currentTarget.reset();
           }}
         >
@@ -120,13 +125,13 @@ export function Operations({
                 (!hours || +hours < 0 || +hours > 300 || (+hours * 4) % 1 !== 0)
               }
               onClick={() => {
-                change(k, done ? "nein" : "ja");
-                record(
-                  name +
-                    " · " +
-                    (done ? "Zurückgesetzt" : label) +
-                    (page === 6 ? " · " + hours + " Std." : ""),
-                );
+                if (page === 6 && !done) {
+                  void send("operations", { key: k + "h", value: hours }).then(
+                    (ok) => {
+                      if (ok) change(k, "ja");
+                    },
+                  );
+                } else change(k, done ? "nein" : "ja");
               }}
             >
               {done ? (page === 9 ? "Trennen" : "✓ Rückgängig") : label}

@@ -1,0 +1,134 @@
+[
+  {
+    "i": 0,
+    "f": "Weber Technik",
+    "c": "Nordlicht GmbH",
+    "issue": "Neue Bankverbindung",
+    "k": "4806",
+    "cents": 142800,
+    "s": "Klärung",
+    "b": false,
+    "revision": 0
+  },
+  {
+    "i": 1,
+    "f": "Bürohaus Kern",
+    "c": "Berg & Sohn KG",
+    "issue": "",
+    "k": "4930",
+    "cents": 119000,
+    "s": "Offen",
+    "b": false,
+    "revision": 0
+  },
+  {
+    "i": 2,
+    "f": "Süd Leasing",
+    "c": "Studio West GmbH",
+    "issue": "Beleg fehlt",
+    "k": "4570",
+    "cents": 98500,
+    "s": "Klärung",
+    "b": false,
+    "revision": 0
+  },
+  {
+    "i": 3,
+    "f": "Papier & Form",
+    "c": "Hafenwerk AG",
+    "issue": "",
+    "k": "4930",
+    "cents": 29750,
+    "s": "Offen",
+    "b": false,
+    "revision": 0
+  },
+  {
+    "i": 4,
+    "f": "Elbe Media",
+    "c": "Linden Praxis",
+    "issue": "Betrag geändert",
+    "k": "4600",
+    "cents": 238000,
+    "s": "Klärung",
+    "b": false,
+    "revision": 0
+  },
+  {
+    "i": 5,
+    "f": "Funkwerk",
+    "c": "Kern Logistik",
+    "issue": "",
+    "k": "4920",
+    "cents": 71400,
+    "s": "Offen",
+    "b": false,
+    "revision": 0
+  },
+  {
+    "i": 6,
+    "f": "Küstenstrom",
+    "c": "Nordlicht GmbH",
+    "issue": "",
+    "k": "4806",
+    "cents": 47600,
+    "s": "Offen",
+    "b": false,
+    "revision": 0
+  },
+  {
+    "i": 7,
+    "f": "Mobil Direkt",
+    "c": "Berg & Sohn KG",
+    "issue": "Mögliche Dublette",
+    "k": "4930",
+    "cents": 8925,
+    "s": "Klärung",
+    "b": false,
+    "revision": 0
+  },
+  {
+    "i": 8,
+    "f": "Druckerei Nord",
+    "c": "Studio West GmbH",
+    "issue": "",
+    "k": "4570",
+    "cents": 35700,
+    "s": "Offen",
+    "b": false,
+    "revision": 0
+  },
+  {
+    "i": 9,
+    "f": "Meyer IT",
+    "c": "Hafenwerk AG",
+    "issue": "",
+    "k": "4930",
+    "cents": 95200,
+    "s": "Offen",
+    "b": false,
+    "revision": 0
+  },
+  {
+    "i": 10,
+    "f": "Glaswerk",
+    "c": "Linden Praxis",
+    "issue": "",
+    "k": "4600",
+    "cents": 190400,
+    "s": "Offen",
+    "b": false,
+    "revision": 0
+  },
+  {
+    "i": 11,
+    "f": "Lichtpunkt",
+    "c": "Kern Logistik",
+    "issue": "",
+    "k": "4920",
+    "cents": 59500,
+    "s": "Offen",
+    "b": false,
+    "revision": 0
+  }
+]

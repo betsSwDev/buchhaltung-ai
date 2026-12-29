@@ -1,6 +1,6 @@
 "use client";
 import React, { useState as S } from "react";
-import { useLocal } from "./storage";
+import { useWorkspace } from "./storage";
 import { Operations } from "./Operations";
 import {
   LayoutDashboard,
@@ -34,51 +34,6 @@ const names = [
   icons = [LayoutDashboard, Inbox, Users, CheckCheck, BookOpen, Landmark],
   money = (n: number) =>
     n.toLocaleString("de-DE", { style: "currency", currency: "EUR" }),
-  clients = [
-    "Nordlicht GmbH",
-    "Berg & Sohn KG",
-    "Studio West GmbH",
-    "Hafenwerk AG",
-    "Linden Praxis",
-    "Kern Logistik",
-  ],
-  issues = [
-    "Neue Bankverbindung",
-    "",
-    "Beleg fehlt",
-    "",
-    "Betrag geändert",
-    "",
-    "",
-    "Mögliche Dublette",
-    "",
-    "",
-    "",
-    "",
-  ],
-  firms = [
-    "Weber Technik",
-    "Bürohaus Kern",
-    "Süd Leasing",
-    "Papier & Form",
-    "Elbe Media",
-    "Funkwerk",
-    "Küstenstrom",
-    "Mobil Direkt",
-    "Druckerei Nord",
-    "Meyer IT",
-    "Glaswerk",
-    "Lichtpunkt",
-  ],
-  seed = firms.map((f, i) => ({
-    f,
-    i,
-    c: clients[i % 6],
-    n: [1428, 1190, 985, 297.5, 2380, 714, 476, 89.25, 357, 952, 1904, 595][i],
-    k: ["4806", "4930", "4570", "4930", "4600", "4920"][i % 6],
-    s: issues[i] ? "Klärung" : "Offen",
-    b: false,
-  })),
   date = (i: number) => 29 - i + ".12.2026";
 function Chart() {
   let [p, P] = S(12),
@@ -115,10 +70,28 @@ function Chart() {
   );
 }
 import { scenarios, extra } from "./scenarios";
-type Invoice = (typeof seed)[number];
 export default function App() {
-  let [rows, R] = useLocal("rows", seed),
-    [page, T] = S(0),
+  const store = useWorkspace();
+  if (store.error)
+    return (
+      <main role="alert">
+        {store.error}
+        <button onClick={() => location.reload()}>Neu laden</button>
+      </main>
+    );
+  if (!store.data) return <main>Testkanzlei wird geladen …</main>;
+  return <WorkspaceView {...store} data={store.data} />;
+}
+function WorkspaceView({
+  data,
+  send,
+  busy,
+}: ReturnType<typeof useWorkspace> & { data: import("./storage").Workspace }) {
+  const rows = data.rows.map((x) => ({ ...x, n: x.cents / 100 })),
+    issues = rows.map((x) => x.issue),
+    clients = Array.from(new Set(rows.map((x) => x.c)));
+  type Invoice = (typeof rows)[number];
+  let [page, T] = S(0),
     [id, I] = S(0),
     [q, Q] = S(""),
     [scope, M] = S(""),
@@ -130,7 +103,8 @@ export default function App() {
     [open, O] = S(false),
     [edit, E] = S(false),
     [draft, K] = S(""),
-    [log, L] = useLocal<string[]>("audit", []);
+    [simlog, L] = S<string[]>([]);
+  const log = [...simlog, ...data.audit];
   let r = rows[id],
     all = rows.filter((x) => !scope || x.c === scope),
     todo = all.filter((x) => x.s === "Offen"),
@@ -150,21 +124,20 @@ export default function App() {
     E(false);
   }
   function update(obj: Partial<Invoice>, msg: string) {
-    R(rows.map((x) => (x.i === id ? { ...x, ...obj } : x)));
-    record(
-      msg +
-        " · " +
-        r.f +
-        " · " +
-        r.c +
-        " · RE-" +
-        (4711 - id) +
-        " · " +
-        money(r.n) +
-        " · " +
-        (obj.k || r.k),
-    );
-    E(false);
+    const action = obj.k
+      ? "edit"
+      : obj.b
+        ? "match"
+        : obj.s === "Freigegeben"
+          ? "approve"
+          : "reject";
+    void send("invoices/" + r.i, {
+      revision: r.revision,
+      action,
+      account: obj.k,
+    }).then((ok) => {
+      if (ok) E(false);
+    });
   }
   let list = all.filter(
     (x) =>
@@ -402,7 +375,7 @@ export default function App() {
         t +
         " · " +
         (scope || "Kanzlei"),
-      ...log,
+      ...simlog,
     ]);
   }
   function choices(items: string[], fn: (i: number) => void) {
@@ -419,7 +392,7 @@ export default function App() {
     ));
   }
   let other = [6, 7, 9].includes(page) ? (
-    <Operations page={page} scope={scope} record={record} />
+    <Operations page={page} scope={scope} data={data} send={send} />
   ) : page === 8 ? (
     <article>
       <div className="line">
@@ -551,7 +524,8 @@ export default function App() {
     </nav>
   );
   return (
-    <div className="A">
+    <div className="A" inert={busy}>
+      {busy && <div role="status">Speichern …</div>}
       {nav}
       <main>
         <header>
@@ -774,7 +748,8 @@ export default function App() {
           </div>
         )}
         <small style={{ marginTop: 20 }}>
-          Premium Edition · Lokale Demo · Nur Beispieldaten · lokal im Browser
+          Premium Edition · Lokale Demo · Nur Beispieldaten · PostgreSQL · keine
+          Echtbuchungen
         </small>
       </main>
     </div>
